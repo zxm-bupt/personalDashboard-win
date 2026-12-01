@@ -168,4 +168,5 @@ Core 的目录：
 - 所以：**要发新版本就升 `Directory.Build.props` 的版本号再推送**（和 macOS 版同号）；只改代码不升版本号不会发布。
 - 发布任务用 `concurrency` 串行，避免两次推送抢同一个版本。改规则后用临时 clone 跑一遍脚本的几种情况
   （首次发布、PR、版本未变、升版本、倒退、格式错误）。
+- **不要引用框架已自带的包**（例如 `System.Security.Cryptography.ProtectedData` 已在 WindowsDesktop 框架里）：Windows 上 restore 会报 NU1510，在警告即错误下 CI 失败，而 Linux 本地构建看不到。CI 失败时错误会写成注解，可在运行摘要页直接看到。
 - 不要给 WPF 开 trimming（XAML 反射会挂）。

@@ -41,8 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # SDK 版本由 global.json 固定在 10.0.1xx：新特性带的 SDK 会带来新的分析器警告，
-      # 在 TreatWarningsAsErrors 下直接变成构建失败，本地和 CI 结果不一致
+      # SDK 版本由 global.json 固定在 10.0.1xx，本地和 CI 用同一套编译器和分析器。
+      # 注意：Windows 上的 restore 会做包裁剪检查（NU1510），Linux 上不会；框架自带的包
+      # （如 ProtectedData 已在 WindowsDesktop 框架里）不要再写 PackageReference，否则 CI 才会报错。
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
