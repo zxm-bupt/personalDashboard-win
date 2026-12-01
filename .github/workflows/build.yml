@@ -41,12 +41,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # SDK 版本由 global.json 固定在 10.0.1xx：新特性带的 SDK 会带来新的分析器警告，
+      # 在 TreatWarningsAsErrors 下直接变成构建失败，本地和 CI 结果不一致
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          global-json-file: global.json
 
       - name: Build
-        run: dotnet build PersonalWorkbench.slnx -c Release
+        shell: bash
+        run: dotnet build PersonalWorkbench.slnx -c Release "-flp:errorsonly;logfile=build-errors.log"
+
+      # 构建日志要登录才能看；把错误写成注解，在运行摘要页公开可见
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          [ -f build-errors.log ] || exit 0
+          sort -u build-errors.log | head -n 30 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
 
       - name: Test
         run: dotnet test PersonalWorkbench.slnx -c Release --no-build
