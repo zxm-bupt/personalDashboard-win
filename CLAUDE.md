@@ -108,6 +108,7 @@ Core 的目录：
   否则每行的时长、按钮位置对不齐。
 - **单行输入统一 32 高**（`App.xaml` 里 `ui:TextBox`、`ui:PasswordBox`、`ComboBox`、`DatePicker` 的隐式样式），
   和按钮一样高；多行输入框自己设 `Height` 并把 `VerticalContentAlignment` 设回 `Top`。
+- **页面滚动**：WPF-UI 的 `NavigationViewContentPresenter` 会按页面的 `ScrollViewer.CanContentScroll` 决定要不要在页面外再包一层 `DynamicScrollViewer`。我们的页面自带 `ScrollViewer`，所以每个 `Page` 必须写 `ScrollViewer.CanContentScroll="False"` 关掉外层；否则内层拿到无限高度、不出滚动条，滚轮又被内层吞掉，页面滚不动（0.8.2 的问题）。
 - **页面文字颜色**：`NavigationView` 用 `Frame` 承载页面，`Frame` 会切断属性继承，页面拿不到窗口的前景色、默认是黑色（深色模式下看不见）。每个 `Page` 都要写 `Foreground="{DynamicResource TextFillColorPrimaryBrush}"`。
 - **覆盖 WPF-UI 的隐式样式**要 `BasedOn` 它的具名样式（`DefaultUiTextBoxStyle`、`DefaultUiPasswordBoxStyle`、`DefaultComboBoxStyle`、`DefaultDatePickerStyle`），**不要**写 `{StaticResource {x:Type ComboBox}}`：键和自己相同，查找会落到系统经典样式，控件变成白底旧样式且不跟随深色模式。带自己 `x:Key` 的样式用 `{x:Type …}` 没问题。
 - WPF-UI 的 `DatePicker` 日历按钮外边距写死在模板里（需 36 高），32 高靠 `App.OnDatePickerLoaded` 修正；优先级色条用 `DynamicResource` 触发器而不是转换器，才会跟随明暗主题切换。
