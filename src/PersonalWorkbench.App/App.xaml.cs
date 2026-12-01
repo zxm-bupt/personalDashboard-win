@@ -92,7 +92,10 @@ public partial class App : Application
         // Windows 注销 / 关机时不再拦着窗口关闭
         SessionEnding += (_, _) => window.AllowClose();
 
+        // 窗口回到前台时拉一次别的设备的改动；启动后立即同步一次并开始每分钟同步（和 macOS 版一致）
+        window.Activated += (_, _) => Services.Sync.OnAppActivated();
         window.Show();
+        Services.Sync.Start();
     }
 
     private AppServices BuildServices(string dataDirectory)

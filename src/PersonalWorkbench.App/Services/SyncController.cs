@@ -17,15 +17,25 @@ public enum SyncState
 }
 
 /// <summary>
-/// 自动同步的调度：本地数据变化 5 秒后同步一次（和 macOS 版一致），失败只记录状态，
-/// 下次本地变化或手动同步会重试。批量删除被拒绝后暂停自动同步，直到用户手动同步一次。
+/// 自动同步的调度，和 macOS 版（useSync.ts）同样的四个时机：
+/// 启动时一次、之后每 60 秒一次、窗口回到前台时一次、本地数据变化 5 秒后一次。
+/// 前三个负责把别的设备的改动拉下来（比如在 Mac 上下班，Windows 一分钟内显示已下班）；
+/// 最后一个负责尽快推送本机改动。失败只记录状态，下一个时机自动重试。
+/// 批量删除被拒绝后暂停自动同步，直到用户手动同步一次。
 /// </summary>
 public sealed class SyncController : IDisposable
 {
     private readonly SyncSettings _settings;
     private readonly WorkbenchService _workbench;
     private readonly Func<int, bool> _confirmRemovals;
+    private static readonly TimeSpan ChangeDebounce = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60);
+    /// <summary>窗口频繁切换时不要每次都打服务器：距离上次同步不到这么久就跳过。</summary>
+    private static readonly TimeSpan ActivationThrottle = TimeSpan.FromSeconds(10);
+
     private readonly DispatcherTimer _debounce;
+    private readonly DispatcherTimer _poll;
+    private DateTime _lastAttemptUtc = DateTime.MinValue;
     private WorkbenchState _seen;
     private bool _running;
     private bool _paused;
@@ -37,13 +47,29 @@ public sealed class SyncController : IDisposable
         _confirmRemovals = confirmRemovals;
         _seen = workbench.State;
 
-        _debounce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _debounce = new DispatcherTimer { Interval = ChangeDebounce };
         _debounce.Tick += async (_, _) =>
         {
             _debounce.Stop();
             await SyncNowAsync(manual: false);
         };
+        _poll = new DispatcherTimer { Interval = PollInterval };
+        _poll.Tick += async (_, _) => await SyncNowAsync(manual: false);
         _workbench.Changed += OnWorkbenchChanged;
+    }
+
+    /// <summary>应用启动后调用：立即同步一次，并开始每 60 秒的定时同步。</summary>
+    public void Start()
+    {
+        _poll.Start();
+        _ = SyncNowAsync(manual: false);
+    }
+
+    /// <summary>窗口回到前台：拉一次别的设备的改动（10 秒内刚同步过就跳过）。</summary>
+    public void OnAppActivated()
+    {
+        if (DateTime.UtcNow - _lastAttemptUtc < ActivationThrottle) return;
+        _ = SyncNowAsync(manual: false);
     }
 
     public event EventHandler? StatusChanged;
@@ -78,7 +104,7 @@ public sealed class SyncController : IDisposable
     {
         if (!Configured)
         {
-            SetStatus(SyncState.Idle, "未配置同步");
+            if (manual || State != SyncState.Idle || Message != "未配置同步") SetStatus(SyncState.Idle, "未配置同步");
             return null;
         }
         if (_running) return null;
@@ -88,6 +114,7 @@ public sealed class SyncController : IDisposable
         if (transport is null) return null;
 
         _running = true;
+        _lastAttemptUtc = DateTime.UtcNow;
         SetStatus(SyncState.Syncing, "正在同步…");
         try
         {
@@ -155,6 +182,7 @@ public sealed class SyncController : IDisposable
     public void Dispose()
     {
         _debounce.Stop();
+        _poll.Stop();
         _workbench.Changed -= OnWorkbenchChanged;
     }
 }
