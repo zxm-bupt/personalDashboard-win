@@ -157,5 +157,15 @@ Core 的目录：
 
 ## CI
 
-`.github/workflows/build.yml`：push / PR 在 `windows-2025` 上 build + test；打 `v*` 标签时额外发布
-win-x64 和 win-arm64 的自包含单文件，并创建 Release。不要给 WPF 开 trimming（XAML 反射会挂）。
+`.github/workflows/build.yml`，**发布由版本号驱动，不要手动打 tag**：
+
+- 每次 push / PR 都在 `windows-2025` 上 build + test。
+- 推送到 `main` 时，`.github/scripts/release-version.sh` 看 `Directory.Build.props` 的版本号：
+  - `v<版本号>` 还不存在 → 额外发布 win-x64 / win-arm64 自包含单文件，打 tag，创建 Release
+    （`personal-workbench_<版本>_windows-<架构>.zip`）。
+  - 已存在 → 只构建测试，不发布（不会覆盖已有 Release）。
+  - 低于已发布的最新版本，或不是 X.Y.Z → CI 失败。
+- 所以：**要发新版本就升 `Directory.Build.props` 的版本号再推送**（和 macOS 版同号）；只改代码不升版本号不会发布。
+- 发布任务用 `concurrency` 串行，避免两次推送抢同一个版本。改规则后用临时 clone 跑一遍脚本的几种情况
+  （首次发布、PR、版本未变、升版本、倒退、格式错误）。
+- 不要给 WPF 开 trimming（XAML 反射会挂）。

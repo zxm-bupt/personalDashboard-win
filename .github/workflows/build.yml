@@ -1,17 +1,42 @@
 name: build
 
+# 发布由版本号驱动，不需要手动打 tag：
+#   - 推送到 main，且 Directory.Build.props 的版本号还没发布过 → 构建、测试、打 v<版本号> tag、发布 Release
+#   - 版本号没变（tag 已存在）→ 只构建和测试
+#   - 版本号低于已发布的最新版本 → 失败
+# 规则在 .github/scripts/release-version.sh。版本号和 macOS 版保持一致。
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
+# 同一时间只跑一个 main 上的流程，避免两次推送抢着发布同一个版本
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 需要全部 tag 来判断这个版本发没发过
+
+      - name: Decide release
+        id: check
+        run: bash .github/scripts/release-version.sh "$GITHUB_EVENT_NAME" "$GITHUB_REF"
+
   build:
+    needs: version
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -20,17 +45,6 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      # 标签必须和 Directory.Build.props 的版本一致（也和 macOS 版同一个版本号），否则发布出去的 exe 版本号是错的
-      - name: Check tag matches version
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::标签 $GITHUB_REF_NAME 和 Directory.Build.props 的版本 $version 不一致"
-            exit 1
-          fi
-
       - name: Build
         run: dotnet build PersonalWorkbench.slnx -c Release
 
@@ -38,7 +52,7 @@ jobs:
         run: dotnet test PersonalWorkbench.slnx -c Release --no-build
 
       - name: Publish win-x64
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.version.outputs.release == 'true'
         run: >
           dotnet publish src/PersonalWorkbench.App/PersonalWorkbench.App.csproj
           -c Release -r win-x64 --self-contained true
@@ -46,7 +60,7 @@ jobs:
           -o dist/win-x64
 
       - name: Publish win-arm64
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.version.outputs.release == 'true'
         run: >
           dotnet publish src/PersonalWorkbench.App/PersonalWorkbench.App.csproj
           -c Release -r win-arm64 --self-contained true
@@ -54,7 +68,7 @@ jobs:
           -o dist/win-arm64
 
       - name: Upload artifacts
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: needs.version.outputs.release == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: personal-workbench-windows
@@ -62,9 +76,11 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -73,17 +89,23 @@ jobs:
 
       # 文件名带版本号，和 macOS 版的 personal-workbench_<版本>_macos-arm64.dmg 同一种命名
       - name: Pack
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           cd dist
           for arch in x64 arm64; do
-            name="personal-workbench_${version}_windows-${arch}"
+            name="personal-workbench_${VERSION}_windows-${arch}"
             mv "win-${arch}" "$name"
             zip -r "../${name}.zip" "$name"
           done
 
+      # tag 由这一步在当前提交上创建；tag 已存在时 version 任务就不会走到这里
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: personal-workbench_*_windows-*.zip
+          fail_on_unmatched_files: true
           generate_release_notes: true
