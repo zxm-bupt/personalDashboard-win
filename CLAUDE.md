@@ -12,7 +12,7 @@ macOS 版是**另一个仓库**（Tauri 2 + React），两边的数据通过用�
 
 ```bash
 dotnet build PersonalWorkbench.slnx
-dotnet test  PersonalWorkbench.slnx                  # 62 个测试，Linux / macOS 上也能跑
+dotnet test  PersonalWorkbench.slnx                  # 71 个测试，Linux / macOS 上也能跑
 dotnet run --project src/PersonalWorkbench.App       # 只能在 Windows 上运行
 dotnet format PersonalWorkbench.slnx --verify-no-changes
 ```
@@ -70,6 +70,14 @@ Core 的目录：
 - `date` 永远由 `clockInAt` 用 `DateKeys.Of` 重新推导，编辑时间可能换日。
 - `CheckinDialogViewModel` 在提交前校验：`HH:mm` 解析、下班不晚于上班时视为跨夜（`Iso.AddDays`）、
   不能填未来、和已有打卡重叠（首尾相接允许，没下班的那条视为延伸到无穷远）。保存按钮只在合法时可点。
+
+### 打卡导出（CSV）
+
+`Core/Domain/CheckinExport.cs` ↔ macOS 版 `src/data/checkinExport.ts`，**输出逐字节一致**：UTF-8 带 BOM、CRLF、
+列“日期, 上班时间, 下班时间, 时长（小时）, 补卡, 时间重叠, 备注”，时间是本地 `yyyy-MM-dd HH:mm`，
+没打下班卡的时长记 0 并备注“未下班”（和本月统计同一规则），重叠按全部记录判断，最后一行合计。
+两边测试用同一组数据和同一份期望字符串（含 0.125 小时的舍入中间值），改格式必须两边一起改。
+时间页“打卡历史”标题右侧选月份 / 全部，`SaveFileDialog` 选位置；CSV 开头已有 BOM 字符，写文件用不带 BOM 的编码。
 
 ### 同步（和 macOS 版共用一个服务器）
 
@@ -154,7 +162,7 @@ Core 的目录：
 - 时间一律 `Iso.Now` / `Iso.Format`（`2026-12-01T08:30:00.000Z`，和 JS `toISOString()` 一致），不要自己拼。
 - 日期桶用本地时区的 `DateKeys`，不是 UTC 日期。
 - ID 用 `Guid.NewGuid().ToString()`；界面文字用中文；注释解释“为什么”，不解释“是什么”。
-- 版本号只在 `Directory.Build.props`（当前 0.8.2），**和 macOS 版保持一致**：两边发同一个版本号，功能对齐后一起升。
+- 版本号只在 `Directory.Build.props`（当前 0.8.3），**和 macOS 版保持一致**：两边发同一个版本号，功能对齐后一起升。
 - Conventional Commits。
 
 ## CI

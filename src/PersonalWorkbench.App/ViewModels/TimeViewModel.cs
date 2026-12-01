@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text;
+using Microsoft.Win32;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PersonalWorkbench.App.Services;
@@ -66,7 +69,10 @@ public sealed class FocusEntryRowViewModel
     public IRelayCommand DeleteCommand { get; }
 }
 
-/// <summary>时间页：打卡状态、今日专注、打卡历史、本月统计。</summary>
+/// <summary>导出范围：某个月（yyyy-MM）或全部（Month 为 null）。</summary>
+public sealed record ExportRange(string? Month, string Label);
+
+/// <summary>时间页：打卡状态、今日专注、打卡历史、本月统计、打卡导出。</summary>
 public sealed class TimeViewModel : ObservableObject
 {
     private readonly AppServices _services;
@@ -83,6 +89,7 @@ public sealed class TimeViewModel : ObservableObject
             else _services.Workbench.ClockIn();
         });
         AddCheckinCommand = new RelayCommand(() => _openCheckinDialog(null));
+        ExportCommand = new RelayCommand(ExportCheckins);
         services.Workbench.Changed += (_, _) => Refresh();
         Refresh();
     }
@@ -91,6 +98,15 @@ public sealed class TimeViewModel : ObservableObject
 
     public IRelayCommand ClockCommand { get; }
     public IRelayCommand AddCheckinCommand { get; }
+    public IRelayCommand ExportCommand { get; }
+
+    public ObservableCollection<ExportRange> ExportRanges { get; } = [];
+
+    /// <summary>默认本月（月份列表总包含当前月份，排在最前）。</summary>
+    public ExportRange? SelectedExportRange { get; set; }
+
+    public string ExportMessage { get; private set; } = "";
+    public bool HasExportMessage => ExportMessage.Length > 0;
 
     public PomodoroViewModel Pomodoro { get; }
 
@@ -175,6 +191,8 @@ public sealed class TimeViewModel : ObservableObject
             ? "本月还没有完成的打卡"
             : $"本月 {completed.Days} 天 · {Format.Duration(completed.TotalSeconds)}";
 
+        RefreshExportRanges(live.Checkins);
+
         var overlapping = Summaries.FindOverlappingCheckinIds(live.Checkins);
         History.Clear();
         foreach (var checkin in live.Checkins.OrderByDescending(c => Iso.ToUnixMs(c.ClockInAt)).Take(60))
@@ -183,5 +201,53 @@ public sealed class TimeViewModel : ObservableObject
         }
 
         OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>月份变了才重建列表，并保留用户已经选中的范围。</summary>
+    private void RefreshExportRanges(IReadOnlyCollection<Checkin> checkins)
+    {
+        var months = CheckinExport.Months(checkins, Clock);
+        var wanted = months.Select(m => (string?)m).Append(null).ToList();
+        if (ExportRanges.Select(r => r.Month).SequenceEqual(wanted)) return;
+
+        var keep = SelectedExportRange?.Month;
+        var hadSelection = SelectedExportRange is not null;
+        ExportRanges.Clear();
+        foreach (var month in months)
+        {
+            ExportRanges.Add(new ExportRange(month, $"{month[..4]} 年 {month[5..]} 月"));
+        }
+        ExportRanges.Add(new ExportRange(null, "全部"));
+        SelectedExportRange = (hadSelection ? ExportRanges.FirstOrDefault(r => r.Month == keep) : null) ?? ExportRanges[0];
+    }
+
+    private void ExportCheckins()
+    {
+        var range = SelectedExportRange ?? ExportRanges.FirstOrDefault();
+        var month = range?.Month;
+        var dialog = new SaveFileDialog
+        {
+            Title = "导出打卡记录",
+            FileName = CheckinExport.FileName(month),
+            Filter = "CSV 表格 (*.csv)|*.csv",
+            DefaultExt = ".csv",
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        if (dialog.ShowDialog(System.Windows.Application.Current?.MainWindow) != true) return;
+
+        try
+        {
+            // CSV 内容开头已经带了 BOM 字符，这里用不带 BOM 的编码写，避免写出两个 BOM
+            var csv = CheckinExport.ToCsv(_services.Workbench.Live.Checkins, month);
+            File.WriteAllText(dialog.FileName, csv, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            ExportMessage = $"已导出{(month is null ? "全部" : $" {month} ")}打卡记录：{Path.GetFileName(dialog.FileName)}";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            ExportMessage = $"导出失败：{error.Message}";
+        }
+        OnPropertyChanged(nameof(ExportMessage));
+        OnPropertyChanged(nameof(HasExportMessage));
     }
 }

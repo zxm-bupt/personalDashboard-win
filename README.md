@@ -6,7 +6,7 @@
 ## 功能
 
 - **任务**：标题、描述、DDL、四级重要程度、关联资源（网页 / 文件 / 应用），完成、进行中、待办三种状态
-- **打卡**：上班 / 下班打卡、今日工作时长、补卡与订正历史记录、时间重叠检测、本月统计
+- **打卡**：上班 / 下班打卡、今日工作时长、补卡与订正历史记录、时间重叠检测、本月统计、导出打卡记录（CSV，可选月份）
 - **番茄钟**：专注 / 短休息 / 长休息，时长可配置；到点弹应用内提醒，窗口在后台时发 Windows 系统通知（带「开始休息 / 开始专注」按钮）
 - **系统托盘**：左键打开窗口，右键菜单查看番茄钟倒计时、上下班打卡、退出；关闭窗口只是隐藏，计时继续
 - **多设备同步**：通过自己的 HTTPS 服务器和 macOS 版互通；冲突按记录级「最后写入者胜出」处理
@@ -38,7 +38,7 @@ dotnet publish src/PersonalWorkbench.App/PersonalWorkbench.App.csproj \
 arm64 把 `-r` 换成 `win-arm64`。产物是单个 `PersonalWorkbench.exe`，目标机器不需要安装 .NET。
 （SQLite 的原生库需要 `IncludeNativeLibrariesForSelfExtract` 才能打进单文件。）
 
-版本号只在 `Directory.Build.props` 里维护，和 macOS 版保持同一个版本号（当前 0.8.2）。**发布不用手动打 tag**：升版本号后推送到 `main`，CI 构建测试通过就自动打 `v<版本>` tag 并发布 `personal-workbench_<版本>_windows-<架构>.zip`；版本号没变则只构建测试，版本号倒退会直接失败。
+版本号只在 `Directory.Build.props` 里维护，和 macOS 版保持同一个版本号（当前 0.8.3）。**发布不用手动打 tag**：升版本号后推送到 `main`，CI 构建测试通过就自动打 `v<版本>` tag 并发布 `personal-workbench_<版本>_windows-<架构>.zip`；版本号没变则只构建测试，版本号倒退会直接失败。
 
 ## 同步
 

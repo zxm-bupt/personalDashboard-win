@@ -153,9 +153,38 @@
           </Grid>
         </ui:Card>
 
-        <!-- 打卡历史 -->
+        <!-- 打卡历史：右侧是导出范围和导出按钮 -->
         <Grid Height="32" Margin="0,32,0,12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
           <TextBlock Style="{StaticResource SectionTitleText}" Text="打卡历史" />
+          <TextBlock
+              Grid.Column="1"
+              Margin="16,0"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Center"
+              Style="{StaticResource CaptionText}"
+              Text="{Binding ExportMessage}"
+              TextTrimming="CharacterEllipsis"
+              ToolTip="{Binding ExportMessage}"
+              Visibility="{Binding HasExportMessage, Converter={StaticResource BoolToVis}}" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <ComboBox
+                Width="140"
+                DisplayMemberPath="Label"
+                ItemsSource="{Binding ExportRanges}"
+                SelectedItem="{Binding SelectedExportRange}"
+                ToolTip="导出范围" />
+            <ui:Button
+                Margin="8,0,0,0"
+                Command="{Binding ExportCommand}"
+                Content="导出 CSV"
+                Icon="{ui:SymbolIcon ArrowDownload24}"
+                ToolTip="导出为 CSV，可用 Excel 打开" />
+          </StackPanel>
         </Grid>
         <ui:Card Style="{StaticResource ListCard}">
           <Grid ClipToBounds="True">
