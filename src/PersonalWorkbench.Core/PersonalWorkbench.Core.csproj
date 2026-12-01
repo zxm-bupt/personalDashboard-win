@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 与平台无关的核心：数据模型、业务规则、存储、番茄钟、同步。不引用任何 WPF / Windows API，
+       所以可以在任何系统上编译和跑测试。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PersonalWorkbench.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PersonalWorkbench.Core.Tests" />
+  </ItemGroup>
+
+</Project>

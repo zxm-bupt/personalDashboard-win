@@ -1,0 +1,157 @@
+<Page
+    x:Class="PersonalWorkbench.App.Views.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="设置"
+    Background="Transparent"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    FontFamily="{StaticResource AppFontFamily}">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <Grid Margin="{StaticResource PageMargin}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="{StaticResource FormMaxWidth}" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <StackPanel>
+        <TextBlock Style="{StaticResource PageTitleText}" Text="设置" />
+        <TextBlock Style="{StaticResource PageSubtitleText}" Text="{Binding VersionText}" />
+
+        <!-- 同步 -->
+        <ui:Card Margin="0,24,0,0" Style="{StaticResource SectionCard}">
+          <StackPanel>
+            <Grid Height="20">
+              <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="ArrowSync24" />
+                <TextBlock Margin="8,0,0,0" Style="{StaticResource CardTitleText}" Text="多设备同步" />
+              </StackPanel>
+              <TextBlock
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                  Style="{StaticResource CaptionText}"
+                  Text="{Binding SyncStatusText}" />
+            </Grid>
+            <TextBlock
+                Margin="0,8,0,20"
+                Style="{StaticResource CaptionText}"
+                Text="几台电脑通过你自己的服务器同步。客户端只信任下面粘贴的 CA 证书，服务器必须是 HTTPS。"
+                TextWrapping="Wrap" />
+
+            <TextBlock Style="{StaticResource FieldLabelText}" Text="服务器地址" />
+            <ui:TextBox
+                Margin="0,0,0,16"
+                PlaceholderText="https://203.0.113.10:8443"
+                Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" />
+
+            <TextBlock Style="{StaticResource FieldLabelText}" Text="令牌" />
+            <ui:PasswordBox
+                x:Name="TokenBox"
+                Margin="0,0,0,16"
+                PasswordChanged="OnTokenChanged"
+                PlaceholderText="{Binding TokenHint}" />
+
+            <TextBlock Style="{StaticResource FieldLabelText}" Text="CA 证书（PEM，server/certs/ca.crt 的内容）" />
+            <ui:TextBox
+                Height="112"
+                Padding="10,8"
+                AcceptsReturn="True"
+                FontFamily="{StaticResource MonoFontFamily}"
+                FontSize="12"
+                Text="{Binding CaInput, UpdateSourceTrigger=PropertyChanged}"
+                TextWrapping="Wrap"
+                VerticalContentAlignment="Top"
+                VerticalScrollBarVisibility="Auto" />
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource HintText}" Text="{Binding CaHint}" />
+
+            <StackPanel Margin="0,20,0,0" Orientation="Horizontal">
+              <ui:Button Appearance="Primary" Command="{Binding SaveSyncCommand}" Content="保存并同步" />
+              <ui:Button Margin="8,0,0,0" Command="{Binding TestSyncCommand}" Content="测试连接" />
+              <ui:Button Margin="8,0,0,0" Command="{Binding ClearSyncCommand}" Content="清除同步配置" />
+            </StackPanel>
+
+            <TextBlock
+                Margin="0,12,0,0"
+                Style="{StaticResource CaptionText}"
+                Text="{Binding SyncMessage}"
+                TextWrapping="Wrap" />
+            <TextBlock Margin="0,2,0,0" Style="{StaticResource HintText}" Text="{Binding SyncDetailText}" />
+          </StackPanel>
+        </ui:Card>
+
+        <!-- 番茄钟 -->
+        <ui:Card Margin="0,16,0,0" Style="{StaticResource SectionCard}">
+          <StackPanel>
+            <StackPanel Height="20" Orientation="Horizontal">
+              <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="Timer24" />
+              <TextBlock Margin="8,0,0,0" Style="{StaticResource CardTitleText}" Text="番茄钟时长" />
+            </StackPanel>
+            <Grid Margin="0,20,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{StaticResource Gap}" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{StaticResource Gap}" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Style="{StaticResource FieldLabelText}" Text="专注（分钟）" />
+                <ui:TextBox Text="{Binding FocusMinutesText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Style="{StaticResource FieldLabelText}" Text="短休息（分钟）" />
+                <ui:TextBox Text="{Binding ShortBreakMinutesText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Grid.Column="4">
+                <TextBlock Style="{StaticResource FieldLabelText}" Text="长休息（分钟）" />
+                <ui:TextBox Text="{Binding LongBreakMinutesText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+            </Grid>
+            <StackPanel Margin="0,20,0,0" Orientation="Horizontal">
+              <ui:Button Appearance="Primary" Command="{Binding SavePomodoroCommand}" Content="保存" />
+              <TextBlock
+                  Margin="12,0,0,0"
+                  VerticalAlignment="Center"
+                  Style="{StaticResource CaptionText}"
+                  Text="{Binding PomodoroMessage}" />
+            </StackPanel>
+          </StackPanel>
+        </ui:Card>
+
+        <!-- 数据 -->
+        <ui:Card Margin="0,16,0,0" Style="{StaticResource SectionCard}">
+          <StackPanel>
+            <StackPanel Height="20" Orientation="Horizontal">
+              <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="Database24" />
+              <TextBlock Margin="8,0,0,0" Style="{StaticResource CardTitleText}" Text="数据" />
+            </StackPanel>
+            <TextBlock Margin="0,20,0,6" Style="{StaticResource FieldLabelText}" Text="数据保存在" />
+            <Border
+                Padding="10,6"
+                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                CornerRadius="4">
+              <TextBlock
+                  FontFamily="{StaticResource MonoFontFamily}"
+                  FontSize="12"
+                  Text="{Binding DataPath}"
+                  TextWrapping="Wrap" />
+            </Border>
+            <StackPanel Margin="0,20,0,0" Orientation="Horizontal">
+              <ui:Button Command="{Binding OpenDataFolderCommand}" Content="打开数据文件夹" Icon="{ui:SymbolIcon FolderOpen24}" />
+              <ui:Button
+                  Margin="8,0,0,0"
+                  Command="{Binding ClearAllCommand}"
+                  Content="清空全部数据"
+                  Icon="{ui:SymbolIcon Delete24}" />
+            </StackPanel>
+            <TextBlock
+                Margin="0,12,0,0"
+                Style="{StaticResource HintText}"
+                Text="删除只打墓碑，并会同步到其他设备，避免旧数据在下次同步时又出现。" />
+          </StackPanel>
+        </ui:Card>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</Page>

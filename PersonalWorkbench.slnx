@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PersonalWorkbench.App/PersonalWorkbench.App.csproj" />
+    <Project Path="src/PersonalWorkbench.Core/PersonalWorkbench.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PersonalWorkbench.Core.Tests/PersonalWorkbench.Core.Tests.csproj" />
+  </Folder>
+</Solution>

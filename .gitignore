@@ -1,0 +1,29 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# 打包产物
+dist/
+publish/
+*.binlog
+TestResults/
+
+# 本地数据（正常运行时保存在 %LOCALAPPDATA%，这里只是保险）
+*.db
+*.sqlite3
+*.sqlite3-*
+
+# 证书 / 令牌永远不进仓库
+*.pem
+*.key
+*.pfx
+.env
+.env.*
+
+# 用户上传的崩溃日志（含本机路径）
+logs/
+
+# 用户上传的界面截图
+/Screenshot_*.png

@@ -1,0 +1,187 @@
+<Page
+    x:Class="PersonalWorkbench.App.Views.Pages.DashboardPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:PersonalWorkbench.App.Views.Controls"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="仪表盘"
+    Background="Transparent"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    FontFamily="{StaticResource AppFontFamily}">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <!-- 内容列：撑满可用宽度，最宽 PageMaxWidth，左对齐（不要用 StackPanel+HorizontalAlignment=Left，
+         那样里面的 * 列会退化成按内容宽度，卡片宽窄不一） -->
+    <Grid Margin="{StaticResource PageMargin}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="{StaticResource PageMaxWidth}" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <StackPanel>
+        <TextBlock Style="{StaticResource PageTitleText}" Text="{Binding Greeting}" />
+        <TextBlock Style="{StaticResource PageSubtitleText}" Text="{Binding DateText}" />
+
+        <!-- 概览：四张等宽卡片。数字放进 Viewbox(DownOnly)：“8 小时 30 分钟”在窄卡片里整体缩小，不被截断 -->
+        <Grid Margin="0,24,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="{StaticResource Gap}" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="{StaticResource Gap}" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="{StaticResource Gap}" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <ui:Card Grid.Column="0" Style="{StaticResource SectionCard}">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="TaskListSquareLtr24" />
+                <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource CaptionText}" Text="今日待办" />
+              </StackPanel>
+              <Viewbox Margin="0,8,0,0" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                <TextBlock Style="{StaticResource MetricText}" Text="{Binding TodoTodayText}" />
+              </Viewbox>
+            </StackPanel>
+          </ui:Card>
+
+          <ui:Card Grid.Column="2" Style="{StaticResource SectionCard}">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Symbol="Warning24" />
+                <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource CaptionText}" Text="已逾期" />
+              </StackPanel>
+              <Viewbox Margin="0,8,0,0" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                <TextBlock Style="{StaticResource MetricText}" Text="{Binding OverdueText}" />
+              </Viewbox>
+            </StackPanel>
+          </ui:Card>
+
+          <ui:Card Grid.Column="4" Style="{StaticResource SectionCard}">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="Timer24" />
+                <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource CaptionText}" Text="今日专注" />
+              </StackPanel>
+              <Viewbox Margin="0,8,0,0" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                <TextBlock Style="{StaticResource MetricText}" Text="{Binding FocusText}" />
+              </Viewbox>
+            </StackPanel>
+          </ui:Card>
+
+          <ui:Card Grid.Column="6" Style="{StaticResource SectionCard}">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="Clock24" />
+                <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource CaptionText}" Text="{Binding CheckinTitle}" />
+              </StackPanel>
+              <Viewbox Margin="0,8,0,0" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                <TextBlock Style="{StaticResource MetricText}" Text="{Binding CheckinWorkedText}" />
+              </Viewbox>
+              <TextBlock
+                  Margin="0,2,0,0"
+                  Style="{StaticResource HintText}"
+                  Text="{Binding CheckinDetail}"
+                  Visibility="{Binding HasCheckinDetail, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+          </ui:Card>
+        </Grid>
+
+        <!-- 主体：左边今天的任务，右边即将到期和常用资源 -->
+        <Grid Margin="0,32,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="320" />
+            <ColumnDefinition Width="24" />
+            <ColumnDefinition Width="320" />
+          </Grid.ColumnDefinitions>
+
+          <StackPanel Grid.Column="0">
+            <Grid Height="32" Margin="0,0,0,12">
+              <TextBlock Style="{StaticResource SectionTitleText}" Text="今天要做的" />
+              <ui:Button
+                  HorizontalAlignment="Right"
+                  Appearance="Primary"
+                  Click="OnAddTaskClick"
+                  Content="新建任务"
+                  Icon="{ui:SymbolIcon Add24}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding TodayTasks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <controls:TaskCardView />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ui:Card
+                Padding="16"
+                Visibility="{Binding HasTodayTasks, Converter={StaticResource InverseBoolToVis}}">
+              <TextBlock Style="{StaticResource EmptyText}" Text="{Binding TodayTasksEmptyText}" />
+            </ui:Card>
+          </StackPanel>
+
+          <StackPanel Grid.Column="2">
+            <Grid Height="32" Margin="0,0,0,12">
+              <TextBlock Style="{StaticResource SectionTitleText}" Text="即将到期" />
+            </Grid>
+            <ui:Card Style="{StaticResource ListCard}">
+              <Grid ClipToBounds="True">
+                <!-- 每行底部一条分隔线；整体下移 1px 让最后一条压在卡片边框下，不出现双线 -->
+                <ItemsControl Margin="0,0,0,-1" ItemsSource="{Binding DueSoonTasks}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Style="{StaticResource ListRow}">
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Margin="0,2,0,0" Style="{StaticResource CaptionText}" Text="{Binding DueText}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock
+                    Margin="16"
+                    Style="{StaticResource EmptyText}"
+                    Text="未来一周没有到期的任务。"
+                    Visibility="{Binding HasDueSoonTasks, Converter={StaticResource InverseBoolToVis}}" />
+              </Grid>
+            </ui:Card>
+
+            <Grid Height="32" Margin="0,24,0,12">
+              <TextBlock Style="{StaticResource SectionTitleText}" Text="常用资源" />
+            </Grid>
+            <ui:Card Padding="16,16,8,8">
+              <Grid>
+                <ItemsControl ItemsSource="{Binding QuickResources}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <ui:Button
+                          Style="{StaticResource ChipButton}"
+                          Command="{Binding OpenCommand}"
+                          ToolTip="{Binding Tooltip}">
+                        <StackPanel Orientation="Horizontal">
+                          <ui:SymbolIcon FontSize="14" Symbol="{Binding Resource.Kind, Converter={StaticResource ResourceSymbol}}" />
+                          <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </ui:Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock
+                    Margin="0,0,8,8"
+                    Style="{StaticResource EmptyText}"
+                    Text="任务里还没有添加资源。"
+                    Visibility="{Binding HasQuickResources, Converter={StaticResource InverseBoolToVis}}" />
+              </Grid>
+            </ui:Card>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</Page>

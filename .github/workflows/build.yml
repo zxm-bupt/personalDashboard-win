@@ -1,0 +1,89 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # 标签必须和 Directory.Build.props 的版本一致（也和 macOS 版同一个版本号），否则发布出去的 exe 版本号是错的
+      - name: Check tag matches version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::标签 $GITHUB_REF_NAME 和 Directory.Build.props 的版本 $version 不一致"
+            exit 1
+          fi
+
+      - name: Build
+        run: dotnet build PersonalWorkbench.slnx -c Release
+
+      - name: Test
+        run: dotnet test PersonalWorkbench.slnx -c Release --no-build
+
+      - name: Publish win-x64
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: >
+          dotnet publish src/PersonalWorkbench.App/PersonalWorkbench.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+          -o dist/win-x64
+
+      - name: Publish win-arm64
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: >
+          dotnet publish src/PersonalWorkbench.App/PersonalWorkbench.App.csproj
+          -c Release -r win-arm64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+          -o dist/win-arm64
+
+      - name: Upload artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: personal-workbench-windows
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: personal-workbench-windows
+          path: dist
+
+      # 文件名带版本号，和 macOS 版的 personal-workbench_<版本>_macos-arm64.dmg 同一种命名
+      - name: Pack
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd dist
+          for arch in x64 arm64; do
+            name="personal-workbench_${version}_windows-${arch}"
+            mv "win-${arch}" "$name"
+            zip -r "../${name}.zip" "$name"
+          done
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: personal-workbench_*_windows-*.zip
+          generate_release_notes: true

@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="PersonalWorkbench.App.Views.Dialogs.CheckinDialogContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Width="380"
+    FontFamily="{StaticResource AppFontFamily}">
+
+  <StackPanel>
+    <TextBlock Style="{StaticResource FieldLabelText}" Text="日期" />
+    <DatePicker Margin="0,0,0,16" SelectedDate="{Binding Date}" />
+
+    <Grid Margin="0,0,0,12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="0">
+        <TextBlock Style="{StaticResource FieldLabelText}" Text="上班时间" />
+        <ui:TextBox
+            ClearButtonEnabled="False"
+            PlaceholderText="09:00"
+            Text="{Binding ClockInTime, UpdateSourceTrigger=PropertyChanged}" />
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+        <TextBlock Style="{StaticResource FieldLabelText}" Text="下班时间" />
+        <ui:TextBox
+            ClearButtonEnabled="False"
+            PlaceholderText="18:00"
+            Text="{Binding ClockOutTime, UpdateSourceTrigger=PropertyChanged}" />
+      </StackPanel>
+    </Grid>
+
+    <TextBlock Style="{StaticResource HintText}" Text="下班时间早于上班时间时按跨夜处理（顺延一天）。" />
+
+    <TextBlock
+        Margin="0,12,0,0"
+        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+        Text="{Binding ErrorText}"
+        TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>
