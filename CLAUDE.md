@@ -166,7 +166,7 @@ Core 的目录：
 - 时间一律 `Iso.Now` / `Iso.Format`（`2026-12-01T08:30:00.000Z`，和 JS `toISOString()` 一致），不要自己拼。
 - 日期桶用本地时区的 `DateKeys`，不是 UTC 日期。
 - ID 用 `Guid.NewGuid().ToString()`；界面文字用中文；注释解释“为什么”，不解释“是什么”。
-- 版本号只在 `Directory.Build.props`（当前 0.8.4），**和 macOS 版保持一致**：两边发同一个版本号，功能对齐后一起升。
+- 版本号只在 `Directory.Build.props`（当前 0.9.0），**和 macOS 版保持一致**：两边发同一个版本号，功能对齐后一起升。
 - Conventional Commits。
 
 ## CI
