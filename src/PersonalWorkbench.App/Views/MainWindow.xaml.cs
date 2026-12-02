@@ -26,6 +26,7 @@ public partial class MainWindow
     private bool _allowClose;
     private bool _navigated;
     private TrayKeeper? _trayKeeper;
+    private MemoryTrimmer? _memoryTrimmer;
 
     public MainWindow(AppServices services, PomodoroViewModel pomodoro)
     {
@@ -57,6 +58,8 @@ public partial class MainWindow
         // 托盘图标的兜底：确认真的加上了任务栏，失败重试；资源管理器重启后重新添加
         _trayKeeper = new TrayKeeper(this, TrayIcon);
         _trayKeeper.Start();
+        // 隐藏到托盘 3 秒后卸载页面、回收内存；重新显示时重建
+        _memoryTrimmer = new MemoryTrimmer(this, Nav);
         // WPF-UI 在自己的 Loaded 里会带动画切到当前侧栏状态，每次启动都能看到侧栏伸缩一下；
         // 这里不带动画再切一次，直接落到保存的宽度
         VisualStateManager.GoToState(Nav, Nav.IsPaneOpen ? "PaneOpen" : "PaneCompact", false);

@@ -13,15 +13,26 @@ public partial class DashboardPage
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        Unloaded += (_, _) => _clock.Stop();
+        Unloaded += OnUnloaded;
+        _clock.Tick += (_, _) => (DataContext as DashboardViewModel)?.RefreshLive();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _clock.Start();
         if (DataContext is DashboardViewModel) return;
         DataContext = new DashboardViewModel(App.Current.Services, EditTask);
-        _clock.Tick += (_, _) => (DataContext as DashboardViewModel)?.RefreshLive();
-        _clock.Start();
+    }
+
+    /// <summary>
+    /// 离开页面（或隐藏到托盘时卸载页面）：退订视图模型的服务事件并断开绑定，
+    /// 整页界面才能被回收。再次显示时 OnLoaded 会重新创建视图模型。
+    /// </summary>
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _clock.Stop();
+        (DataContext as IDisposable)?.Dispose();
+        DataContext = null;
     }
 
     private async void OnAddTaskClick(object sender, RoutedEventArgs e)

@@ -73,8 +73,14 @@ public sealed class FocusEntryRowViewModel
 public sealed record PeriodOption(int? Value, string Label);
 
 /// <summary>时间页：打卡状态、今日专注、打卡历史、本月统计、打卡导出。</summary>
-public sealed class TimeViewModel : ObservableObject
+public sealed class TimeViewModel : ObservableObject, IDisposable
 {
+    /// <summary>页面卸载时退订服务事件。不退订的话，服务会一直引用这个视图模型（连带整页界面），
+    /// 每切换一次页面就泄漏一份，而且每次数据变化所有旧页面都会跟着刷新。</summary>
+    private readonly Action _unsubscribe;
+
+    public void Dispose() => _unsubscribe();
+
     private readonly AppServices _services;
     private readonly Action<Checkin?> _openCheckinDialog;
 
@@ -90,7 +96,9 @@ public sealed class TimeViewModel : ObservableObject
         });
         AddCheckinCommand = new RelayCommand(() => _openCheckinDialog(null));
         ExportCommand = new RelayCommand(ExportCheckins);
-        services.Workbench.Changed += (_, _) => Refresh();
+        EventHandler onChanged = (_, _) => Refresh();
+        services.Workbench.Changed += onChanged;
+        _unsubscribe = () => services.Workbench.Changed -= onChanged;
         Refresh();
     }
 

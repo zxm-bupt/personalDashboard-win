@@ -15,8 +15,14 @@ public enum TaskFilter
 }
 
 /// <summary>任务页：筛选、搜索、卡片列表。</summary>
-public sealed class TasksViewModel : ObservableObject
+public sealed class TasksViewModel : ObservableObject, IDisposable
 {
+    /// <summary>页面卸载时退订服务事件。不退订的话，服务会一直引用这个视图模型（连带整页界面），
+    /// 每切换一次页面就泄漏一份，而且每次数据变化所有旧页面都会跟着刷新。</summary>
+    private readonly Action _unsubscribe;
+
+    public void Dispose() => _unsubscribe();
+
     public const string FilterAll = "全部";
     public const string FilterTodo = "待办";
     public const string FilterDoing = "进行中";
@@ -31,7 +37,9 @@ public sealed class TasksViewModel : ObservableObject
     {
         _services = services;
         _edit = edit;
-        services.Workbench.Changed += (_, _) => Refresh();
+        EventHandler onChanged = (_, _) => Refresh();
+        services.Workbench.Changed += onChanged;
+        _unsubscribe = () => services.Workbench.Changed -= onChanged;
         Refresh();
     }
 

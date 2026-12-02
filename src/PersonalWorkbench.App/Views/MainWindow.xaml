@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:tray="clr-namespace:Wpf.Ui.Tray.Controls;assembly=Wpf.Ui.Tray"
+    xmlns:views="clr-namespace:PersonalWorkbench.App.Views"
     Title="个人工作台"
     Width="1200"
     Height="820"
@@ -32,8 +33,10 @@
       Left 模式：左上角的“≡”按钮在“图标 + 文字”和“只有图标”之间切换（收起后 40px 宽），
       状态记在本机设置里，下次启动保持。设置项放在侧栏底部（FooterMenuItems），和 Windows 11 一致。
     -->
-    <ui:NavigationView
+    <!-- AppNavigationView：原版 + 页面回收（见 AppNavigationView.cs）。子类不会自动套用 WPF-UI 的隐式样式，要显式指定 -->
+    <views:AppNavigationView
         x:Name="Nav"
+        Style="{StaticResource {x:Type ui:NavigationView}}"
         Grid.Row="1"
         PaneDisplayMode="Left"
         OpenPaneLength="220"

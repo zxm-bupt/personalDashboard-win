@@ -140,6 +140,9 @@ Core 的目录：
 - 关闭窗口调用 `e.Cancel = true; Hide();`，计时继续跑。**只有**托盘菜单的“退出”会真正退出
   （`App.Quit()` 会 `AllowClose`、释放托盘图标和服务，然后 `Shutdown`）。系统注销 / 关机走
   `SessionEnding` 放行。
+- **隐藏到托盘后回收内存（`Services/MemoryTrimmer.cs` + `Views/AppNavigationView.cs`）**：窗口隐藏满 3 秒，卸载当前页 → 完整 GC（压缩大对象堆）→ `SetProcessWorkingSetSize(-1,-1)`；窗口重新显示（任何途径，监听 `IsVisibleChanged`）时按原类型重建那一页。前后对比写进 `logs/memory.log`。
+  页面能被回收的前提，三条都不能破坏：① 页面视图模型实现 `IDisposable` 退订服务事件，页面 `Unloaded` 时 Dispose 并清空 DataContext；② `AppNavigationView` 每次导航后清空 Frame 后退栈；③ 同时清理 WPF-UI 只增不删的 `PageToNavigationItemDictionary`。新增页面或在视图模型里订阅新的服务事件时，照同样方式退订，否则每切一次页就泄漏一整页。
+  `AppNavigationView` 是子类，WPF-UI 的隐式样式不会自动套上，XAML 里显式写了 `Style="{StaticResource {x:Type ui:NavigationView}}"`。
 - **托盘兜底（`Services/TrayKeeper.cs`）**：WPF-UI 的 NotifyIcon 只在第一次 OnRender 注册一次、不看 `Shell_NotifyIcon(ADD)` 返回值，也不处理 `TaskbarCreated`。TrayKeeper 启动后用 `NIM_MODIFY` 检查图标是否真的存在（找 WPF-UI 的隐藏窗口 `wpfui_th_<主窗口句柄>_<Id>`），不在就重新注册，最多 5 次、间隔递增；资源管理器重启时重新注册。过程写进 `%LOCALAPPDATA%\PersonalWorkbench\logs\tray.log`。升级 WPF-UI 后要确认这个窗口命名还成立。
 - 单实例：第二个进程通过 `Local\PersonalWorkbench.Activate` 事件把已有窗口叫到前台，然后自己退出。
 - 应用用 `ShutdownMode="OnExplicitShutdown"`。

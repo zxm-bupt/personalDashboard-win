@@ -9,8 +9,14 @@ using PersonalWorkbench.Core.Sync;
 namespace PersonalWorkbench.App.ViewModels;
 
 /// <summary>设置页：番茄钟时长、多设备同步、数据管理。</summary>
-public sealed class SettingsViewModel : ObservableObject
+public sealed class SettingsViewModel : ObservableObject, IDisposable
 {
+    /// <summary>页面卸载时退订服务事件。不退订的话，服务会一直引用这个视图模型（连带整页界面），
+    /// 每切换一次页面就泄漏一份，而且每次数据变化所有旧页面都会跟着刷新。</summary>
+    private readonly Action _unsubscribe;
+
+    public void Dispose() => _unsubscribe();
+
     private readonly AppServices _services;
 
     public SettingsViewModel(AppServices services)
@@ -33,7 +39,9 @@ public sealed class SettingsViewModel : ObservableObject
         ClearAllCommand = new RelayCommand(ClearAll);
         OpenDataFolderCommand = new RelayCommand(OpenDataFolder);
 
-        services.Sync.StatusChanged += (_, _) => RefreshSyncStatus();
+        EventHandler onChanged = (_, _) => RefreshSyncStatus();
+        services.Sync.StatusChanged += onChanged;
+        _unsubscribe = () => services.Sync.StatusChanged -= onChanged;
         RefreshSyncStatus();
     }
 

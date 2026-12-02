@@ -8,8 +8,14 @@ using PersonalWorkbench.Core.Time;
 namespace PersonalWorkbench.App.ViewModels;
 
 /// <summary>仪表盘：今日概览、重点任务、即将到期、常用资源。</summary>
-public sealed class DashboardViewModel : ObservableObject
+public sealed class DashboardViewModel : ObservableObject, IDisposable
 {
+    /// <summary>页面卸载时退订服务事件。不退订的话，服务会一直引用这个视图模型（连带整页界面），
+    /// 每切换一次页面就泄漏一份，而且每次数据变化所有旧页面都会跟着刷新。</summary>
+    private readonly Action _unsubscribe;
+
+    public void Dispose() => _unsubscribe();
+
     private readonly AppServices _services;
     private readonly Action<WorkTask> _edit;
 
@@ -17,7 +23,9 @@ public sealed class DashboardViewModel : ObservableObject
     {
         _services = services;
         _edit = edit;
-        services.Workbench.Changed += (_, _) => Refresh();
+        EventHandler onChanged = (_, _) => Refresh();
+        services.Workbench.Changed += onChanged;
+        _unsubscribe = () => services.Workbench.Changed -= onChanged;
         Refresh();
     }
 
