@@ -38,7 +38,7 @@ dotnet publish src/PersonalWorkbench.App/PersonalWorkbench.App.csproj \
 arm64 把 `-r` 换成 `win-arm64`。产物是单个 `PersonalWorkbench.exe`，目标机器不需要安装 .NET。
 （SQLite 的原生库需要 `IncludeNativeLibrariesForSelfExtract` 才能打进单文件。）
 
-版本号只在 `Directory.Build.props` 里维护，和 macOS 版保持同一个版本号（当前 0.8.3）。**发布不用手动打 tag**：升版本号后推送到 `main`，CI 构建测试通过就自动打 `v<版本>` tag 并发布 `personal-workbench_<版本>_windows-<架构>.zip`；版本号没变则只构建测试，版本号倒退会直接失败。
+版本号只在 `Directory.Build.props` 里维护，和 macOS 版保持同一个版本号（当前 0.8.4）。**发布不用手动打 tag**：升版本号后推送到 `main`，CI 构建测试通过就自动打 `v<版本>` tag 并发布 `personal-workbench_<版本>_windows-<架构>.zip`；版本号没变则只构建测试，版本号倒退会直接失败。
 
 ## 同步
 

@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.8.3</Version>
+    <Version>0.8.4</Version>
     <Company>Personal Workbench</Company>
     <Product>个人工作台</Product>
   </PropertyGroup>
