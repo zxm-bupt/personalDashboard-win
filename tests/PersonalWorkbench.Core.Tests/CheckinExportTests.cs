@@ -74,17 +74,46 @@ public class CheckinExportTests
     }
 
     [Fact]
-    public void MonthsIncludeCurrentMonthNewestFirst()
+    public void ExportsOneYear()
     {
         var zone = TimeZoneInfo.Utc;
-        Assert.Equal(["2027-01", "2026-12", "2026-11"], CheckinExport.Months(Data(zone), new FakeClock("2027-01-15T12:00:00.000Z"), zone));
-        Assert.Equal(["2026-12"], CheckinExport.Months([], new FakeClock("2026-12-01T12:00:00.000Z"), zone));
+        Assert.Equal(
+            Header + November + "2026-12-01,2026-12-01 09:00,2026-12-01 17:00,8.00,,是,\r\n" + "合计,,,23.88,,,5 天\r\n",
+            CheckinExport.ToCsv(Data(zone), "2026", zone));
+        Assert.Equal(Header + "合计,,,0.00,,,0 天\r\n", CheckinExport.ToCsv(Data(zone), "2025", zone));
     }
 
     [Fact]
-    public void FileNames()
+    public void PeriodFromYearAndMonthFiltersList()
+    {
+        Assert.Null(CheckinExport.Period(null, null));
+        Assert.Null(CheckinExport.Period(null, 11));
+        Assert.Equal("2026", CheckinExport.Period(2026, null));
+        Assert.Equal("2026-03", CheckinExport.Period(2026, 3));
+        Assert.Equal("2026-11", CheckinExport.Period(2026, 11));
+        var data = Data(TimeZoneInfo.Utc);
+        Assert.Equal(["a", "b", "c", "d", "f"], CheckinExport.Filter(data, "2026-11").Select(c => c.Id).Order());
+        Assert.Equal(["e"], CheckinExport.Filter(data, "2026-12").Select(c => c.Id));
+        Assert.Equal(6, CheckinExport.Filter(data, "2026").Count());
+        Assert.Equal(6, CheckinExport.Filter(data, null).Count());
+    }
+
+    [Fact]
+    public void YearsIncludeCurrentYearNewestFirst()
+    {
+        var zone = TimeZoneInfo.Utc;
+        Assert.Equal([2027, 2026], CheckinExport.Years(Data(zone), new FakeClock("2027-01-15T12:00:00.000Z"), zone));
+        Assert.Equal([2026], CheckinExport.Years([], new FakeClock("2026-12-01T12:00:00.000Z"), zone));
+    }
+
+    [Fact]
+    public void FileNamesAndLabels()
     {
         Assert.Equal("打卡记录_2026-11.csv", CheckinExport.FileName("2026-11"));
+        Assert.Equal("打卡记录_2026.csv", CheckinExport.FileName("2026"));
         Assert.Equal("打卡记录_全部.csv", CheckinExport.FileName(null));
+        Assert.Equal("2026 年 3 月", CheckinExport.PeriodLabel("2026-03"));
+        Assert.Equal("2026 年", CheckinExport.PeriodLabel("2026"));
+        Assert.Equal("全部", CheckinExport.PeriodLabel(null));
     }
 }

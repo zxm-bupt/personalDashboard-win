@@ -69,8 +69,8 @@ public sealed class FocusEntryRowViewModel
     public IRelayCommand DeleteCommand { get; }
 }
 
-/// <summary>导出范围：某个月（yyyy-MM）或全部（Month 为 null）。</summary>
-public sealed record ExportRange(string? Month, string Label);
+/// <summary>年份 / 月份下拉框的一项；Value 为 null 表示“全部年份”或“全年”。</summary>
+public sealed record PeriodOption(int? Value, string Label);
 
 /// <summary>时间页：打卡状态、今日专注、打卡历史、本月统计、打卡导出。</summary>
 public sealed class TimeViewModel : ObservableObject
@@ -100,10 +100,49 @@ public sealed class TimeViewModel : ObservableObject
     public IRelayCommand AddCheckinCommand { get; }
     public IRelayCommand ExportCommand { get; }
 
-    public ObservableCollection<ExportRange> ExportRanges { get; } = [];
+    /// <summary>年份：有记录的年份 + 今年（新的在前），最后是“全部年份”。</summary>
+    public ObservableCollection<PeriodOption> YearOptions { get; } = [];
 
-    /// <summary>默认本月（月份列表总包含当前月份，排在最前）。</summary>
-    public ExportRange? SelectedExportRange { get; set; }
+    /// <summary>月份：“全年” + 1–12 月。选了“全部年份”时禁用。</summary>
+    public IReadOnlyList<PeriodOption> MonthOptions { get; } =
+        [new PeriodOption(null, "全年"), .. Enumerable.Range(1, 12).Select(m => new PeriodOption(m, $"{m} 月"))];
+
+    private PeriodOption? _selectedYear;
+    private PeriodOption? _selectedMonth;
+
+    /// <summary>打卡历史和导出的年份。默认今年。</summary>
+    public PeriodOption? SelectedYear
+    {
+        get => _selectedYear;
+        set
+        {
+            if (value is null || Equals(value, _selectedYear)) return;
+            _selectedYear = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsMonthEnabled));
+            RefreshHistory();
+        }
+    }
+
+    /// <summary>打卡历史和导出的月份。默认本月。</summary>
+    public PeriodOption? SelectedMonth
+    {
+        get => _selectedMonth;
+        set
+        {
+            if (value is null || Equals(value, _selectedMonth)) return;
+            _selectedMonth = value;
+            OnPropertyChanged();
+            RefreshHistory();
+        }
+    }
+
+    public bool IsMonthEnabled => SelectedYear?.Value is not null;
+
+    /// <summary>当前选中的范围：null = 全部，"yyyy" 或 "yyyy-MM"。</summary>
+    public string? Period => CheckinExport.Period(SelectedYear?.Value, IsMonthEnabled ? SelectedMonth?.Value : null);
+
+    public string HistorySummaryText { get; private set; } = "";
 
     public string ExportMessage { get; private set; } = "";
     public bool HasExportMessage => ExportMessage.Length > 0;
@@ -121,7 +160,7 @@ public sealed class TimeViewModel : ObservableObject
 
     public string TodayFocusText { get; private set; } = "";
     public string MonthText { get; private set; } = "";
-    public string HistoryEmptyText => "还没有打卡记录。";
+    public string HistoryEmptyText { get; private set; } = "还没有打卡记录。";
 
     public ObservableCollection<FocusEntryRowViewModel> TodayFocus { get; } = [];
     public ObservableCollection<CheckinRowViewModel> History { get; } = [];
@@ -191,44 +230,68 @@ public sealed class TimeViewModel : ObservableObject
             ? "本月还没有完成的打卡"
             : $"本月 {completed.Days} 天 · {Format.Duration(completed.TotalSeconds)}";
 
-        RefreshExportRanges(live.Checkins);
-
-        var overlapping = Summaries.FindOverlappingCheckinIds(live.Checkins);
-        History.Clear();
-        foreach (var checkin in live.Checkins.OrderByDescending(c => Iso.ToUnixMs(c.ClockInAt)).Take(60))
-        {
-            History.Add(new CheckinRowViewModel(checkin, _services, overlapping.Contains(checkin.Id), c => _openCheckinDialog(c)));
-        }
+        RefreshYearOptions(live.Checkins);
+        RefreshHistory(notify: false);
 
         OnPropertyChanged(string.Empty);
     }
 
-    /// <summary>月份变了才重建列表，并保留用户已经选中的范围。</summary>
-    private void RefreshExportRanges(IReadOnlyCollection<Checkin> checkins)
+    /// <summary>按选中的年 / 月重建打卡历史。重叠标记仍然按全部记录判断（和导出一致）。</summary>
+    private void RefreshHistory(bool notify = true)
     {
-        var months = CheckinExport.Months(checkins, Clock);
-        var wanted = months.Select(m => (string?)m).Append(null).ToList();
-        if (ExportRanges.Select(r => r.Month).SequenceEqual(wanted)) return;
-
-        var keep = SelectedExportRange?.Month;
-        var hadSelection = SelectedExportRange is not null;
-        ExportRanges.Clear();
-        foreach (var month in months)
+        var checkins = _services.Workbench.Live.Checkins;
+        var period = Period;
+        var selected = CheckinExport.Filter(checkins, period).OrderByDescending(c => Iso.ToUnixMs(c.ClockInAt)).ToList();
+        var overlapping = Summaries.FindOverlappingCheckinIds(checkins);
+        History.Clear();
+        foreach (var checkin in selected)
         {
-            ExportRanges.Add(new ExportRange(month, $"{month[..4]} 年 {month[5..]} 月"));
+            History.Add(new CheckinRowViewModel(checkin, _services, overlapping.Contains(checkin.Id), c => _openCheckinDialog(c)));
         }
-        ExportRanges.Add(new ExportRange(null, "全部"));
-        SelectedExportRange = (hadSelection ? ExportRanges.FirstOrDefault(r => r.Month == keep) : null) ?? ExportRanges[0];
+
+        var completed = Summaries.SummarizeCompleted(selected, Clock);
+        var label = CheckinExport.PeriodLabel(period);
+        HistorySummaryText = completed.Days == 0
+            ? $"{label} 共 {selected.Count} 条"
+            : $"{label} 共 {selected.Count} 条 · {completed.Days} 天 {Format.Duration(completed.TotalSeconds)}";
+        HistoryEmptyText = checkins.Count == 0 ? "还没有打卡记录。" : $"{label}没有打卡记录。";
+
+        if (!notify) return;
+        OnPropertyChanged(nameof(Period));
+        OnPropertyChanged(nameof(HistorySummaryText));
+        OnPropertyChanged(nameof(HistoryEmptyText));
+        OnPropertyChanged(nameof(HasHistory));
+    }
+
+    /// <summary>年份列表变了才重建，并保留用户已经选中的年份；第一次默认今年、本月。</summary>
+    private void RefreshYearOptions(IReadOnlyCollection<Checkin> checkins)
+    {
+        var years = CheckinExport.Years(checkins, Clock);
+        var wanted = years.Select(y => (int?)y).Append(null).ToList();
+        if (!YearOptions.Select(o => o.Value).SequenceEqual(wanted))
+        {
+            var keep = _selectedYear;
+            YearOptions.Clear();
+            foreach (var year in years) YearOptions.Add(new PeriodOption(year, $"{year} 年"));
+            YearOptions.Add(new PeriodOption(null, "全部年份"));
+            // ComboBox 在列表重建时可能把 SelectedItem 清空，这里重新指向新列表里对应的那一项
+            _selectedYear = YearOptions.FirstOrDefault(o => keep is not null && o.Value == keep.Value) ?? YearOptions[0];
+        }
+
+        if (_selectedMonth is null)
+        {
+            var month = int.Parse(DateKeys.Today(Clock)[5..7], System.Globalization.CultureInfo.InvariantCulture);
+            _selectedMonth = MonthOptions.First(o => o.Value == month);
+        }
     }
 
     private void ExportCheckins()
     {
-        var range = SelectedExportRange ?? ExportRanges.FirstOrDefault();
-        var month = range?.Month;
+        var period = Period;
         var dialog = new SaveFileDialog
         {
             Title = "导出打卡记录",
-            FileName = CheckinExport.FileName(month),
+            FileName = CheckinExport.FileName(period),
             Filter = "CSV 表格 (*.csv)|*.csv",
             DefaultExt = ".csv",
             AddExtension = true,
@@ -239,9 +302,9 @@ public sealed class TimeViewModel : ObservableObject
         try
         {
             // CSV 内容开头已经带了 BOM 字符，这里用不带 BOM 的编码写，避免写出两个 BOM
-            var csv = CheckinExport.ToCsv(_services.Workbench.Live.Checkins, month);
+            var csv = CheckinExport.ToCsv(_services.Workbench.Live.Checkins, period);
             File.WriteAllText(dialog.FileName, csv, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            ExportMessage = $"已导出{(month is null ? "全部" : $" {month} ")}打卡记录：{Path.GetFileName(dialog.FileName)}";
+            ExportMessage = $"已导出{CheckinExport.PeriodLabel(period)}的打卡记录：{Path.GetFileName(dialog.FileName)}";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

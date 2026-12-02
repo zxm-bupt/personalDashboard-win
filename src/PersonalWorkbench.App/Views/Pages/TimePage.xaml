@@ -160,7 +160,14 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <TextBlock Style="{StaticResource SectionTitleText}" Text="打卡历史" />
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource SectionTitleText}" Text="打卡历史" />
+            <TextBlock
+                Margin="12,0,0,0"
+                VerticalAlignment="Center"
+                Style="{StaticResource CaptionText}"
+                Text="{Binding HistorySummaryText}" />
+          </StackPanel>
           <TextBlock
               Grid.Column="1"
               Margin="16,0"
@@ -173,11 +180,19 @@
               Visibility="{Binding HasExportMessage, Converter={StaticResource BoolToVis}}" />
           <StackPanel Grid.Column="2" Orientation="Horizontal">
             <ComboBox
-                Width="140"
+                Width="120"
                 DisplayMemberPath="Label"
-                ItemsSource="{Binding ExportRanges}"
-                SelectedItem="{Binding SelectedExportRange}"
-                ToolTip="导出范围" />
+                ItemsSource="{Binding YearOptions}"
+                SelectedItem="{Binding SelectedYear}"
+                ToolTip="年份" />
+            <ComboBox
+                Width="96"
+                Margin="8,0,0,0"
+                DisplayMemberPath="Label"
+                IsEnabled="{Binding IsMonthEnabled}"
+                ItemsSource="{Binding MonthOptions}"
+                SelectedItem="{Binding SelectedMonth}"
+                ToolTip="月份（选“全年”看整年）" />
             <ui:Button
                 Margin="8,0,0,0"
                 Command="{Binding ExportCommand}"

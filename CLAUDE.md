@@ -12,7 +12,7 @@ macOS 版是**另一个仓库**（Tauri 2 + React），两边的数据通过用�
 
 ```bash
 dotnet build PersonalWorkbench.slnx
-dotnet test  PersonalWorkbench.slnx                  # 71 个测试，Linux / macOS 上也能跑
+dotnet test  PersonalWorkbench.slnx                  # 73 个测试，Linux / macOS 上也能跑
 dotnet run --project src/PersonalWorkbench.App       # 只能在 Windows 上运行
 dotnet format PersonalWorkbench.slnx --verify-no-changes
 ```
@@ -77,7 +77,7 @@ Core 的目录：
 列“日期, 上班时间, 下班时间, 时长（小时）, 补卡, 时间重叠, 备注”，时间是本地 `yyyy-MM-dd HH:mm`，
 没打下班卡的时长记 0 并备注“未下班”（和本月统计同一规则），重叠按全部记录判断，最后一行合计。
 两边测试用同一组数据和同一份期望字符串（含 0.125 小时的舍入中间值），改格式必须两边一起改。
-时间页“打卡历史”标题右侧选月份 / 全部，`SaveFileDialog` 选位置；CSV 开头已有 BOM 字符，写文件用不带 BOM 的编码。
+时间页“打卡历史”标题右侧选**年份 + 月份**（“全部年份” / “全年”），**同一个范围既筛选历史列表也决定导出内容**（`CheckinExport.Period/Filter`，period = null / "yyyy" / "yyyy-MM"）；`SaveFileDialog` 选位置；CSV 开头已有 BOM 字符，写文件用不带 BOM 的编码。
 
 ### 同步（和 macOS 版共用一个服务器）
 
@@ -140,6 +140,7 @@ Core 的目录：
 - 关闭窗口调用 `e.Cancel = true; Hide();`，计时继续跑。**只有**托盘菜单的“退出”会真正退出
   （`App.Quit()` 会 `AllowClose`、释放托盘图标和服务，然后 `Shutdown`）。系统注销 / 关机走
   `SessionEnding` 放行。
+- **托盘兜底（`Services/TrayKeeper.cs`）**：WPF-UI 的 NotifyIcon 只在第一次 OnRender 注册一次、不看 `Shell_NotifyIcon(ADD)` 返回值，也不处理 `TaskbarCreated`。TrayKeeper 启动后用 `NIM_MODIFY` 检查图标是否真的存在（找 WPF-UI 的隐藏窗口 `wpfui_th_<主窗口句柄>_<Id>`），不在就重新注册，最多 5 次、间隔递增；资源管理器重启时重新注册。过程写进 `%LOCALAPPDATA%\PersonalWorkbench\logs\tray.log`。升级 WPF-UI 后要确认这个窗口命名还成立。
 - 单实例：第二个进程通过 `Local\PersonalWorkbench.Activate` 事件把已有窗口叫到前台，然后自己退出。
 - 应用用 `ShutdownMode="OnExplicitShutdown"`。
 - 番茄钟阶段自然走完才触发提醒（跳过 / 重置不触发）。前台（窗口可见、未最小化、有焦点）弹应用内
