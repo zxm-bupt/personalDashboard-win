@@ -5,7 +5,7 @@
 ## 项目
 
 个人工作台的 Windows 原生版本：C# / WPF / .NET 10，UI 用 WPF-UI（Fluent Design，Mica 背景）。
-macOS 版是**另一个仓库**（Tauri 2 + React），两边的数据通过用户自己的同步服务器互通。
+macOS 版是**另一个仓库**（SwiftUI 原生应用，macOS 15+），两边的数据通过用户自己的同步服务器互通。
 界面文字、注释、README 一律用中文。
 
 ## 命令
